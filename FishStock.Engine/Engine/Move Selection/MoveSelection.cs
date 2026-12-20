@@ -1,4 +1,3 @@
-
 using FishStock.Engine.Bitboards;
 using FishStock.Engine.Board;
 using FishStock.Engine.Engine.Board;
@@ -129,7 +128,7 @@ namespace FishStock.Engine.Move_Selection
         {
             MVVLVAScoring(ML[ply]);
 
-            if (depthleft == 0) return Quiesce(alpha, beta, ply); //Eval.Evaluate(Position);
+            if (ttMove.HasValue) OrderTTMoves((TranspositionInfo)ttMove, ply);
 
             OrderKillerMoves(ply);
 
@@ -327,8 +326,7 @@ namespace FishStock.Engine.Move_Selection
                 {
                     alpha = score;
                 }
-                //If current move causes a beta-cutoff (this move is worse than the best minimising move,
-                //order the move into Killer -> History and give all other history-heuristic moves a negative bonus
+
                 if (score >= beta)
                 {
                     BetaCutoff(ply, currentMove, depthLeft, i);
@@ -482,24 +480,6 @@ namespace FishStock.Engine.Move_Selection
                 scale *= Math.Pow(2.0, Math.Clamp(-(score - previousScore), -300, 300) / (double)300);
             }
             return scale;
-        }
-        public (int, Move?) IterativeDeepening(int maxDepth, int timeLimit)
-        {
-            Array.Clear(KillerMoves.AllMoves);
-            Timer = Stopwatch.StartNew();
-            TimeLimitMS = timeLimit;
-            Nodes = 0;
-            StopSearch = false;
-            (int score, Move? bestMove) depthResult = (0, null);
-            for (int depth = 1; depth <= maxDepth; depth++)
-            {
-                if (depth > 1 && timeLimit > 0 && Timer.ElapsedMilliseconds > timeLimit) return depthResult;
-
-                (int score, Move? bestMove) newResult = RootMove(depth, -1000000, 1000000, depthResult.bestMove, 1000000);
-                if (StopSearch) return depthResult;
-                depthResult = newResult;
-            }
-            return depthResult;
         }
         private void MVVLVAScoring(MoveList moves)
         {
