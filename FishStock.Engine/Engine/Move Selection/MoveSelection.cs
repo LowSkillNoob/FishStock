@@ -267,13 +267,13 @@ namespace FishStock.Engine.Move_Selection
 
                 return (Quiesce(alpha, beta, ply), null);
             }
-
+            
             //RFP
             //bool ttMoveQuiet = ttMove.HasValue && !ttMove.Value.Move.IsCapture && !ttMove.Value.Move.IsPromotion;
             bool pvNode = !zeroWindow;
             bool mateScore = beta > 99000 || beta < -99000;
-            int depthCap = 7;
-            if(!pvNode && !mateScore && depthCap <= depthLeft && Position.HalfMoveClock < 100)
+            int depthCap = 4;
+            if(!pvNode && !mateScore && depthLeft <= depthCap && Position.HalfMoveClock < 100)
             {
                 int eval = Eval.Evaluate(Position);
                 int safetyMargin = depthLeft * 150;
