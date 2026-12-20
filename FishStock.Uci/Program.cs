@@ -34,7 +34,7 @@ while (true)
     string[] parts = input.Split(' ');
     string command = parts[0];
     int moveIndex = -1;
-    int wtime = 10000, btime = 10000, winc = 100, binc = 100, moveTime = 0, depth = 64;// nodes, mate, movesToGo
+    int wtime = 10000, btime = 10000, winc = 100, binc = 100, moveTime = 0, depth = 64, movesToGo = 40;// nodes, mate, 
 
     switch (command)
     {
@@ -117,6 +117,7 @@ while (true)
                     case "binc": binc = int.Parse(parts[i + 1]); break;
                     case "movetime": moveTime = int.Parse(parts[i + 1]); break;
                     case "depth": depth = int.Parse(parts[i + 1]); break;
+                    case "movestogo": movesToGo = int.Parse(parts[i + 1]); break;
                     default: commandErrorWriter.WriteLine("Invalid 'go' command"); break;
                 }
             }
@@ -124,10 +125,8 @@ while (true)
             bool white = moveSelector.Position.WhiteToMove;
             int myTime = white ? wtime : btime;
             int myInc = white ? winc : binc;
-            int budget = moveTime > 0 ? moveTime : myTime / 30 + myInc * 3 / 4;
-            if (moveTime <= 0) budget = Math.Min(budget, myTime / 2);   // never spend more than half the clock
-            budget = Math.Max(budget, 1); // 0 means "no limit" in IterativeDeepening
-            Move? bestMove = moveSelector.IterativeDeepening(depth, budget).Item2;
+            movesToGo = movesToGo == 0 ? 40 : movesToGo;
+            Move? bestMove = moveSelector.IterativeDeepening(depth, myTime, Math.Clamp(movesToGo, 1, 100), myInc, moveTime).Item2;
             if (bestMove == null) Console.WriteLine("bestmove 0000");
             else
             {
@@ -157,7 +156,7 @@ while (true)
                     case "Threads": break;
                     case "Hash":
                         hash = int.Parse(parts[4]);
-                        moveSelector.TranspositionTable = new TranspositionInfo[long.Parse(parts[4]) * 65536]; 
+                        moveSelector.TranspositionTable = new TranspositionInfo[long.Parse(parts[4]) * 65536];
                         break;
                 }
             }
