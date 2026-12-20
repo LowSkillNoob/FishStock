@@ -34,7 +34,7 @@ while (true)
     string[] parts = input.Split(' ');
     string command = parts[0];
     int moveIndex = -1;
-    int wtime = 10000, btime = 10000, winc = 100, binc = 100, moveTime = 0, depth = 64, movesToGo = 0;// nodes, mate, 
+    int wtime = 10000, btime = 10000, winc = 100, binc = 100, moveTime = 0, depth = 64, movesToGo = 40;// nodes, mate, 
 
     switch (command)
     {
@@ -125,10 +125,8 @@ while (true)
             bool white = moveSelector.Position.WhiteToMove;
             int myTime = white ? wtime : btime;
             int myInc = white ? winc : binc;
-            int budget = moveTime > 0 ? moveTime : myTime / 30 + myInc * 3 / 4;
-            if (moveTime <= 0) budget = Math.Min(budget, myTime / 2);   // never spend more than half the clock
-            budget = Math.Max(budget, 1); // 0 means "no limit" in IterativeDeepening
-            Move? bestMove = moveSelector.IterativeDeepening(depth, budget, myTime, movesToGo, myInc).Item2;
+            movesToGo = movesToGo == 0 ? 40 : movesToGo;
+            Move? bestMove = moveSelector.IterativeDeepening(depth, myTime, Math.Clamp(movesToGo, 1, 100), myInc, moveTime).Item2;
             if (bestMove == null) Console.WriteLine("bestmove 0000");
             else
             {
