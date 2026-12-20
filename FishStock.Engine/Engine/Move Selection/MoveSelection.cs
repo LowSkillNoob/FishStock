@@ -5,7 +5,6 @@ using FishStock.Engine.Engine.SPRT;
 using FishStock.Engine.Evaluation;
 using FishStock.Engine.Moves;
 using System.Diagnostics;
-using System.Numerics;
 
 namespace FishStock.Engine.Move_Selection
 {
@@ -367,84 +366,93 @@ namespace FishStock.Engine.Move_Selection
             //-------------------------------------------------Time Management-------------------------------------------------
             int moveStability = 0;
             int moveOverhead = 10;
-            long usableTime = Math.Max(1, time - moveOverhead);
-            long safeInc = Math.Max(0, inc);
-            long averageTime = usableTime / movesToGo + safeInc;
-            HardTimeLimitMS = (long)(usableTime / Math.Pow(movesToGo, 0.4) + safeInc);
-            OptimalTimeLimitMS = averageTime;
-            HardTimeLimitMS = timeLimit == 0 ? HardTimeLimitMS : timeLimit;
-            //-------------------------------------------------Time Management-------------------------------------------------
+            bool fixedTime = timeLimit > 0; //movetime, depth and bench searches
+            long averageTime = 0;
 
+            if (fixedTime)
+            {
+                HardTimeLimitMS = Math.Max(1, timeLimit - moveOverhead);
+                OptimalTimeLimitMS = HardTimeLimitMS;
+            }
+            else
+            {
+                int safeMovesToGo = Math.Max(1, movesToGo);
+                long usableTime = Math.Max(1, time - moveOverhead);
+                long safeInc = Math.Max(0, inc);
+                long cap = Math.Max(1, usableTime - 1);
+
+                averageTime = Math.Clamp(usableTime / safeMovesToGo + safeInc, 1, cap);
+                long maximalTime = (long)(usableTime / Math.Pow(safeMovesToGo, 0.4)) + safeInc;
+
+                OptimalTimeLimitMS = averageTime;
+                HardTimeLimitMS = Math.Clamp(maximalTime, averageTime, cap);
+            }
+            //-------------------------------------------------Time Management-------------------------------------------------
 
             (int score, Move? bestMove) depthResult = (0, null);
 
             for (int depth = 1; depth <= maxDepth; depth++)
             {
                 if (depth > 1 && Timer.ElapsedMilliseconds > OptimalTimeLimitMS) return depthResult;
+
+                int lowDelta = baseDelta;
+                int highDelta = baseDelta;
+                bool mateScore = depthResult.score > 99_000 || depthResult.score < -99_000;
+
+                if (depth <= 3 || mateScore)
+                {
+                    alpha = -1_000_000;
+                    beta = 1_000_000;
+                }
                 else
                 {
-                    int lowDelta = baseDelta;
-                    int highDelta = baseDelta;
-                    bool mateScore = depthResult.score > 99_000 || depthResult.score < -99_000;
+                    alpha = depthResult.score - baseDelta;
+                    beta = depthResult.score + baseDelta;
+                }
 
-                    if (depth <= 3 || mateScore)
+                Move? searchMove = depthResult.bestMove;
+                while (true)
+                {
+                    (int score, Move? bestMove) newResult = AlphaBeta(alpha, beta, depth, ply: 0, zeroWindow: false, searchMove);
+
+                    if (StopSearch)
                     {
-                        alpha = -1_000_000;
-                        beta = 1_000_000;
+                        bool noMoveFound = depthResult.bestMove == null && ML[0].LegalMovesCount > 0;
+                        if (noMoveFound)
+                        {
+                            return (depthResult.score, ML[0].AllMoves[0]);
+                        }
+                        return depthResult;
+                    }
+
+                    if (newResult.score <= alpha)
+                    {
+                        lowDelta *= 2;
+                        alpha = Math.Max(-1_000_000, newResult.score - lowDelta);
+                    }
+                    else if (newResult.score >= beta)
+                    {
+                        highDelta *= 2;
+                        beta = Math.Min(1_000_000, newResult.score + highDelta);
+                        if (newResult.bestMove.HasValue)
+                        {
+                            searchMove = newResult.bestMove;
+                        }
                     }
                     else
                     {
-                        alpha = depthResult.score - baseDelta;
-                        beta = depthResult.score + baseDelta;
-                    }
+                        //Depth accepted: update stability first, then the soft limit
+                        if (SameMove(newResult.bestMove, depthResult.bestMove)) moveStability++;
+                        else moveStability = 0;
 
-                    Move? searchMove = depthResult.bestMove;
-                    while (true)
-                    {
-                        (int score, Move? bestMove) newResult = AlphaBeta(alpha, beta, depth, ply: 0, zeroWindow: false, searchMove);
-                        if (depth > 1)
+                        if (!fixedTime && depth > 1)
                         {
-                            OptimalTimeLimitMS = (long)Math.Max(1, (averageTime * UpdateTimeScaling(newResult.score, ML[0].LegalMovesCount, moveStability, depthResult.score)));
+                            double scale = UpdateTimeScaling(newResult.score, ML[0].LegalMovesCount, moveStability, depthResult.score);
+                            OptimalTimeLimitMS = Math.Min(HardTimeLimitMS, Math.Max(1, (long)(averageTime * scale)));
                         }
 
-                        if (StopSearch)
-                        {
-                            bool noMoveFound = depthResult.bestMove == null && ML[0].LegalMovesCount > 0;
-                            if (noMoveFound)
-                            {
-                                return (depthResult.score, ML[0].AllMoves[0]);
-                            }
-                            return depthResult;
-                        }
-
-                        if (SameMove(newResult.bestMove, depthResult.bestMove))
-                        {
-                            moveStability++;
-                        }
-                        else
-                        {
-                            moveStability = 0;
-                        }
-
-                        if (newResult.score <= alpha)
-                        {
-                            lowDelta *= 2;
-                            alpha = Math.Max(-1_000_000, newResult.score - lowDelta);
-                        }
-                        else if (newResult.score >= beta)
-                        {
-                            highDelta *= 2;
-                            beta = Math.Min(1_000_000, newResult.score + highDelta);
-                            if (newResult.bestMove.HasValue)
-                            {
-                                searchMove = newResult.bestMove;
-                            }
-                        }
-                        else
-                        {
-                            depthResult = newResult;
-                            break;
-                        }
+                        depthResult = newResult;
+                        break;
                     }
                 }
             }
@@ -466,7 +474,7 @@ namespace FishStock.Engine.Move_Selection
             {
                 scale *= MoveStabilityScale[moveStability];
             }
-            bool mateScore = previousScore > 99000 || previousScore < -99000;
+            bool mateScore = Math.Abs(previousScore) > 99_000 || Math.Abs(score) > 99_000;
             if (!mateScore)
             {
                 scale *= Math.Pow(2.0, Math.Clamp(-(score - previousScore), -300, 300) / (double)300);
