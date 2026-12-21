@@ -17,6 +17,7 @@ namespace FishStock.Engine.Move_Selection
         public Evalutation Eval { get; set; }
         public TranspositionInfo[] TranspositionTable { get; set; } //Indexed by [key % TranspositionTable.Length]
         public int[] History { get; set; } //Acts as a 3D array indexed by [(side {white = 1, black = 0} * 64 + from) * 64 + to]
+        private int[,] Reductions { get; set; }
         private Stopwatch Timer { get; set; }
         private long HardTimeLimitMS { get; set; }
         private long OptimalTimeLimitMS { get; set; }
@@ -38,9 +39,15 @@ namespace FishStock.Engine.Move_Selection
             FenPositions = new string[50];
             History = new int[8192];
             TranspositionTable = new TranspositionInfo[524288];
+            Reductions = new int[2, 256];
             for (int i = 0; i < ML.Length; i++)
             {
                 ML[i] = new MoveList();
+            }
+            for (int i = 0; i < 256; i++)
+            {
+                Reductions[0, i] = (int)(Math.Log(i) * 10.60 + 4.10);
+                Reductions[1, i] = (int)(Math.Log(i) * 19.70 + 11.14);
             }
             for (int i = 0; i < 50; i++)
             {
@@ -284,7 +291,6 @@ namespace FishStock.Engine.Move_Selection
                 }
             }
 
-
             Moves.CreateNewMoveList(Position.WhiteToMove, Position, ML[ply]);
 
             bool noLegalMoves = ML[ply].LegalMovesCount == 0;
@@ -313,16 +319,32 @@ namespace FishStock.Engine.Move_Selection
 
                 Position.MakeMove((byte)currentMove.From, (byte)currentMove.To, (Globals.Flags)currentMove.Flag);
 
-                if (i == 0 || zeroWindow)
+                if (i == 0)
                 {
                     score = -Search(-beta, -alpha, depthLeft - 1, ply + 1, zeroWindow).Score;
                 }
                 else
                 {
-                    score = -Search(-alpha - 1, -alpha, depthLeft - 1, ply + 1, true).Score;
+                    int reduction = 0;
+                    if (depthLeft >= 3 && i >= (pvNode ? 4 : 1))
+                    {
+                        bool quietMove = !currentMove.IsCapture && !currentMove.IsPromotion;
+                        int row = quietMove ? 1 : 0;
+                        reduction = (-400 + Reductions[row, depthLeft] * Reductions[row, i + 1]) / 1024;
+                        if (!pvNode) reduction++;
+                        bool ttNoisy = ttMove.HasValue && (ttMove.Value.Move.IsCapture || ttMove.Value.Move.IsPromotion);
+                        if (ttNoisy) reduction++;
+                        reduction = 0;//Math.Clamp(reduction, 0, depthLeft - 2);
+                    }
 
-                    bool reSearch = score > alpha && score < beta && !StopSearch;
-                    if (reSearch)
+                    score = -Search(-alpha - 1, -alpha, depthLeft - 1 - reduction, ply + 1, true).Score;
+
+                    if (reduction > 0 && score > alpha && !StopSearch)
+                    {
+                        score = -Search(-alpha - 1, -alpha, depthLeft - 1, ply + 1, true).Score;
+                    }
+
+                    if (pvNode && score > alpha && score < beta && !StopSearch)
                     {
                         score = -Search(-beta, -alpha, depthLeft - 1, ply + 1, false).Score;
                     }
