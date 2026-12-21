@@ -5,6 +5,7 @@ using FishStock.Engine.Engine.SPRT;
 using FishStock.Engine.Evaluation;
 using FishStock.Engine.Moves;
 using System.Diagnostics;
+using System.Reflection.Metadata.Ecma335;
 
 namespace FishStock.Engine.Move_Selection
 {
@@ -226,8 +227,9 @@ namespace FishStock.Engine.Move_Selection
         {
             return Moves.GenerateCheckMask(Position.WhiteToMove, Position) == 0xFFFFFFFFFFFFFFFF ? 0 : -(PieceSquareTables.MateScore - ply);
         }
-        private (int Score, Move? BestMove) Search(int alpha, int beta, int depthLeft, int ply, bool zeroWindow, Move? currentBestMove = null)
+        private (int Score, Move? BestMove) Search(int alpha, int beta, int depthLeft, int ply, bool zeroWindow, bool previousNull = false, Move? currentBestMove = null)
         {
+            int score;
             if (ply >= ML.Length - 1)
             {
                 return (Eval.Evaluate(Position), null);
@@ -235,6 +237,7 @@ namespace FishStock.Engine.Move_Selection
 
             bool rootMove = ply == 0;
             int originalAlpha = alpha;
+            int originalBeta = beta;
             TranspositionInfo? ttMove = null;
 
             if (depthLeft > 0)
@@ -267,23 +270,47 @@ namespace FishStock.Engine.Move_Selection
 
                 return (Quiesce(alpha, beta, ply), null);
             }
-            
+
+            bool pvNode = !zeroWindow;
+            bool mateScore = originalBeta > 99000 || originalBeta < -99000;
+            int depthCap = 4;
+            int eval = Eval.Evaluate(Position);
+            bool inCheck = Moves.GenerateCheckMask(Position.WhiteToMove, Position) != 0xFFFFFFFFFFFFFFFF;
+
             //RFP
             //bool ttMoveQuiet = ttMove.HasValue && !ttMove.Value.Move.IsCapture && !ttMove.Value.Move.IsPromotion;
-            bool pvNode = !zeroWindow;
-            bool mateScore = beta > 99000 || beta < -99000;
-            int depthCap = 4;
-            if(!pvNode && !mateScore && depthLeft <= depthCap && Position.HalfMoveClock < 100)
+            if (!pvNode && !mateScore && depthLeft <= depthCap && Position.HalfMoveClock < 100)
             {
-                int eval = Eval.Evaluate(Position);
                 int safetyMargin = depthLeft * 150;
-                bool inCheck = Moves.GenerateCheckMask(Position.WhiteToMove, Position) != 0xFFFFFFFFFFFFFFFF;
-                if (eval >= (beta + safetyMargin) && !inCheck)
+                if (eval >= (originalBeta + safetyMargin) && !inCheck)
                 {
                     return (eval, null); //fail soft
                 }
             }
 
+            //NMP
+            bool onlyPawnMaterial = Position.WhiteToMove ? ((Position.White & (Position.WhitePawns | Position.WhiteKing)) == Position.White)
+                                                         : ((Position.Black & (Position.BlackPawns | Position.BlackKing)) == Position.Black);
+
+            if (!inCheck && !pvNode && !mateScore && depthLeft >= 3 && eval >= (originalBeta + 30) && !onlyPawnMaterial && !previousNull)
+            {
+                Position.MakeNullMove();
+
+                int R = (855 + 61 * depthLeft) / 256;
+                score = -Search(-originalBeta, -originalBeta + 1, depthLeft - R, ply + 1, true, true).Score;
+
+                Position.UnmakeNullMove();
+
+                if (StopSearch)
+                {
+                    return StopFlag;
+                }
+
+                if (score >= originalBeta)
+                {
+                    return Math.Abs(score) > 99_000 ? (originalBeta, null) : (originalBeta, null);
+                }
+            }
 
             Moves.CreateNewMoveList(Position.WhiteToMove, Position, ML[ply]);
 
@@ -309,7 +336,6 @@ namespace FishStock.Engine.Move_Selection
             {
                 MVVLVAOrdering(i, ML[ply]);
                 Move currentMove = ML[ply].AllMoves[i];
-                int score;
 
                 Position.MakeMove((byte)currentMove.From, (byte)currentMove.To, (Globals.Flags)currentMove.Flag);
 
@@ -432,7 +458,7 @@ namespace FishStock.Engine.Move_Selection
                 Move? searchMove = depthResult.bestMove;
                 while (true)
                 {
-                    (int score, Move? bestMove) newResult = Search(alpha, beta, depth, ply: 0, zeroWindow: false, searchMove);
+                    (int score, Move? bestMove) newResult = Search(alpha, beta, depth, ply: 0, zeroWindow: false, false, searchMove);
 
                     if (StopSearch)
                     {
