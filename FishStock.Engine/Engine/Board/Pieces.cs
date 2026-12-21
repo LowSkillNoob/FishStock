@@ -102,6 +102,51 @@ namespace FishStock.Engine.Engine.Board
             All &= ~bit;
             Key ^= ZobristRandoms.PieceKey(whitePiece, type, BitOperations.TrailingZeroCount(bit));
         }
+        public void MakeNullMove()
+        {
+            //WhiteToMove determines if we're working with white's pieces or blacks: true = white, false = black
+
+            Undo tempMove = new()
+            {
+                //Setup temporary state
+                CapturedPiece = PieceType.Empty,
+                OldCastlingRights = CastlingRights,
+                OldEnPassant = EnPassant,
+                OldHalfMoveClock = HalfMoveClock,
+                OldKey = Key,
+                From = 0,
+                To = 0,
+                Flag = Flags.Quiet,
+            };
+
+            HalfMoveClock++;
+
+            //Update enpassant square and key
+            if (EnPassant != 0UL) Key ^= ZobristRandoms.EnPassantKey(tempMove.OldEnPassant);
+
+            EnPassant = 0UL;
+
+            if (!WhiteToMove) FullMoves++;
+            //Flip the side to move and update the key
+            WhiteToMove = !WhiteToMove;
+            Key ^= ZobristRandoms.BlackToMove;
+
+            History[CurrentHistoryIndex] = tempMove;
+            CurrentHistoryIndex++;
+        }
+        public void UnmakeNullMove()
+        {
+            WhiteToMove = !WhiteToMove;
+            CurrentHistoryIndex--; // Go back a move
+            Undo move = History[CurrentHistoryIndex]; // Load move
+
+            if (!WhiteToMove) FullMoves--;
+
+            //Revert any gamestate values
+            EnPassant = move.OldEnPassant;
+            HalfMoveClock = move.OldHalfMoveClock;
+            Key = move.OldKey;
+        }
         public void MakeMove(byte from, byte to, Flags flag)
         {
             //WhiteToMove determines if we're working with white's pieces or blacks: true = white, false = black
