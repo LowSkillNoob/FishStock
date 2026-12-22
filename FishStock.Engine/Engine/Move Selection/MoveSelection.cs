@@ -26,10 +26,11 @@ namespace FishStock.Engine.Move_Selection
         /// and lowers the score of quiet moves searched longer ago.
         /// </summary>
         /// <remarks>Acts as a 3D array indexed by [(side {white = 1, black = 0} * 64 + from) * 64 + to]</remarks>
-        public int[] History { get; set; } 
+        public int[] History { get; set; }
         /// <summary>
-        /// 
+        /// Stores the depth reductions for Late Move Reductions
         /// </summary>
+        /// <remarks>{ Quiets(0) = Math.Log(i) * 10.60 + 4.10 } { NonQuiets(1) = Math.Log(i) * 19.70 + 11.14 }</remarks>
         private int[,] Reductions { get; set; }
         private Stopwatch Timer { get; set; }
         private long HardTimeLimitMS { get; set; }
@@ -246,7 +247,7 @@ namespace FishStock.Engine.Move_Selection
         {
             return Moves.GenerateCheckMask(Position.WhiteToMove, Position) == Moves.NotInCheck ? 0 : -(PieceSquareTables.MateScore - ply);
         }
-        private (int Score, Move? BestMove) Search(int alpha, int beta, int depthLeft, int ply, bool zeroWindow, bool previousNull = false, Move? currentBestMove = null)
+        private (int Score, Move? BestMove) Search(int alpha, int beta, int depth, int ply, bool zeroWindow, bool previousNull = false, Move? currentBestMove = null)
         {
             int score;
             if (ply >= ML.Length - 1)
@@ -255,11 +256,12 @@ namespace FishStock.Engine.Move_Selection
             }
 
             bool rootMove = ply == 0;
+            bool skipQuiets = false;
             int originalAlpha = alpha;
             int originalBeta = beta;
             TranspositionInfo? ttMove = null;
 
-            if (depthLeft > 0)
+            if (depth > 0)
             {
                 if (StopSearch)
                 {
@@ -276,7 +278,7 @@ namespace FishStock.Engine.Move_Selection
 
                 if (!rootMove)
                 {
-                    ttMove = FindTTMove(depthLeft, ref alpha, ref beta, ply, out bool ttCutoff, out int ttScore);
+                    ttMove = FindTTMove(depth, ref alpha, ref beta, ply, out bool ttCutoff, out int ttScore);
                     if (ttCutoff)
                     {
                         return (ttScore, null);
@@ -301,9 +303,9 @@ namespace FishStock.Engine.Move_Selection
 
             //RFP
             //bool ttMoveQuiet = ttMove.HasValue && !ttMove.Value.Move.IsCapture && !ttMove.Value.Move.IsPromotion;
-            if (!pvNode && !mateScore && depthLeft <= depthCap && Position.HalfMoveClock < 100)
+            if (!pvNode && !mateScore && depth <= depthCap && Position.HalfMoveClock < 100)
             {
-                int safetyMargin = depthLeft * 150;
+                int safetyMargin = depth * 150;
                 if (eval >= (originalBeta + safetyMargin) && !inCheck)
                 {
                     return (eval, null); //fail soft
@@ -314,12 +316,12 @@ namespace FishStock.Engine.Move_Selection
             bool onlyPawnMaterial = Position.WhiteToMove ? ((Position.White & (Position.WhitePawns | Position.WhiteKing)) == Position.White)
                                                          : ((Position.Black & (Position.BlackPawns | Position.BlackKing)) == Position.Black);
 
-            if (!inCheck && !pvNode && !mateScore && depthLeft >= 3 && eval >= (originalBeta + 30) && !onlyPawnMaterial && !previousNull)
+            if (!inCheck && !pvNode && !mateScore && depth >= 3 && eval >= (originalBeta + 30) && !onlyPawnMaterial && !previousNull)
             {
                 Position.MakeNullMove();
 
-                int R = (855 + 61 * depthLeft) / 256;
-                score = -Search(-originalBeta, -originalBeta + 1, depthLeft - R, ply + 1, true, true).Score;
+                int R = (855 + 61 * depth) / 256;
+                score = -Search(-originalBeta, -originalBeta + 1, depth - R, ply + 1, true, true).Score;
 
                 Position.UnmakeNullMove();
 
@@ -331,6 +333,16 @@ namespace FishStock.Engine.Move_Selection
                 if (score >= originalBeta)
                 {
                     return Math.Abs(score) > 99_000 ? (originalBeta, null) : (originalBeta, null);
+                }
+            }
+
+            //LMP
+            if (depth <= 10 && !rootMove && !mateScore)
+            {
+                int threshold = (13 + 4 * depth * depth) / 16;
+                if (ML[ply].LegalMovesCount >= threshold)
+                {
+                    skipQuiets = true;
                 }
             }
 
@@ -359,19 +371,24 @@ namespace FishStock.Engine.Move_Selection
                 MVVLVAOrdering(i, ML[ply]);
                 Move currentMove = ML[ply].AllMoves[i];
 
+                if(skipQuiets && QuietMove(currentMove))
+                {
+                    return (eval, null);
+                }
+
                 Position.MakeMove((byte)currentMove.From, (byte)currentMove.To, (Globals.Flags)currentMove.Flag);
 
                 if (i == 0)
                 {
-                    score = -Search(-beta, -alpha, depthLeft - 1, ply + 1, zeroWindow).Score;
+                    score = -Search(-beta, -alpha, depth - 1, ply + 1, zeroWindow).Score;
                 }
                 else
                 {
                     int reduction = 0;
-                    if (depthLeft >= 3 && i >= (pvNode ? 4 : 1))
+                    if (depth >= 3 && i >= (pvNode ? 4 : 1))
                     {
                         int row = QuietMove(currentMove) ? 1 : 0;
-                        reduction = (-400 + Reductions[row, depthLeft] * Reductions[row, i + 1]) / 1024;
+                        reduction = (-400 + Reductions[row, depth] * Reductions[row, i + 1]) / 1024;
 
                         if (!pvNode)
                         { 
@@ -383,19 +400,19 @@ namespace FishStock.Engine.Move_Selection
                         {
                             reduction++;
                         }
-                        reduction = Math.Clamp(reduction, 0, depthLeft - 2);
+                        reduction = Math.Clamp(reduction, 0, depth - 2);
                     }
 
-                    score = -Search(-alpha - 1, -alpha, depthLeft - 1 - reduction, ply + 1, true).Score;
+                    score = -Search(-alpha - 1, -alpha, depth - 1 - reduction, ply + 1, true).Score;
 
                     if (reduction > 0 && score > alpha && !StopSearch)
                     {
-                        score = -Search(-alpha - 1, -alpha, depthLeft - 1, ply + 1, true).Score;
+                        score = -Search(-alpha - 1, -alpha, depth - 1, ply + 1, true).Score;
                     }
 
                     if (pvNode && score > alpha && score < beta && !StopSearch)
                     {
-                        score = -Search(-beta, -alpha, depthLeft - 1, ply + 1, false).Score;
+                        score = -Search(-beta, -alpha, depth - 1, ply + 1, false).Score;
                     }
                 }
 
@@ -419,7 +436,7 @@ namespace FishStock.Engine.Move_Selection
 
                 if (score >= beta)
                 {
-                    BetaCutoff(ply, currentMove, depthLeft, i);
+                    BetaCutoff(ply, currentMove, depth, i);
                     break;
                 }
             }
@@ -440,7 +457,7 @@ namespace FishStock.Engine.Move_Selection
 
             if (!rootMove)
             {
-                Store(Position.Key, bestValue, (byte)depthLeft, bound, bound == (byte)'U' ? new Move() : (bestMove ?? new Move()), ply);
+                Store(Position.Key, bestValue, (byte)depth, bound, bound == (byte)'U' ? new Move() : (bestMove ?? new Move()), ply);
             }
 
             return (bestValue, rootMove ? bestMove : null);
