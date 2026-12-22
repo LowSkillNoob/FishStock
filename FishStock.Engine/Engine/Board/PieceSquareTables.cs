@@ -10,10 +10,22 @@
     {
         // Pooled piece means printed in each image title, indexed like Globals.PieceType (Pawn 0 ... King 5).
         // Value of a piece on a square = Material[type] + Table[square].
-        public static readonly int[] Material = { 324, 994, 1072, 1392, 1845, -16 };
-        public static readonly int MateScore = 100000;
+        public static readonly short[] Material = { 324, 994, 1072, 1392, 1845, -16 };
+
+        /// <summary>
+        /// Score for being checkmated at ply 0. A mate in N plies scores MateScore - N.
+        /// </summary>
+        /// <remarks>Does not fit in a short, so every score that can hold a mate value must be an int.</remarks>
+        public const ushort MateScore = 65535;
+
+        /// <summary>
+        /// Any score at or above this (or at or below its negative) is a mate score.
+        /// Search depth is limited to 127 plies, so real mate scores are always at least MateScore - 127.
+        /// </summary>
+        public const ushort MateBound = MateScore - 128;
+
         // Pawn (324)
-        public static readonly int[] Pawn =
+        public static readonly short[] Pawn =
         {
                0,    0,    0,    0,    0,    0,    0,    0,   // rank 1
             -115,  -17,  -33, -100,   -5,   40,  107,  -73,   // rank 2
@@ -26,7 +38,7 @@
         };
 
         // Knight (994)
-        public static readonly int[] Knight =
+        public static readonly short[] Knight =
         {
             -151, -242,  -55,  -69,  -77,  -50, -232, -161,   // rank 1
             -154,  -68,  -16,  -26,  -21,    9,  -17,  -65,   // rank 2
@@ -39,7 +51,7 @@
         };
 
         // Bishop (1072)
-        public static readonly int[] Bishop =
+        public static readonly short[] Bishop =
         {
              -89,  -18, -125,  -20,  -47, -127,    6,  -79,   // rank 1
              -53,  -29,   22,  -25,   -1,   51,   64,  -26,   // rank 2
@@ -52,7 +64,7 @@
         };
 
         // Rook (1392)
-        public static readonly int[] Rook =
+        public static readonly short[] Rook =
         {
             -142,  -22,   23,   12,    4,  -62,  -19, -164,   // rank 1
               10,   63,   90,   88,   66,   36,   39,  -21,   // rank 2
@@ -65,7 +77,7 @@
         };
 
         // Queen (1845)
-        public static readonly int[] Queen =
+        public static readonly short[] Queen =
         {
             -114, -174, -195, -201, -153, -154,  -93,  -92,   // rank 1
              -33,  -79, -114,  -80, -100,   -3,    0,   20,   // rank 2
@@ -78,7 +90,7 @@
         };
 
         // King (-16)
-        public static readonly int[] King =
+        public static readonly short[] King =
         {
             -169,  -18,    1, -213,   50, -144,  109,  -51,   // rank 1
             -139, -115, -109, -109,  -95,  -61,  -41,  -67,   // rank 2
@@ -92,6 +104,6 @@
 
         // Indexed by Globals.PieceType: Pawn 0, Knight 1, Bishop 2, Rook 3, Queen 4, King 5.
         // Declared after the six arrays above, because static fields are initialised in the order they appear.
-        public static readonly int[][] Tables = { Pawn, Knight, Bishop, Rook, Queen, King };
+        public static readonly short[][] Tables = { Pawn, Knight, Bishop, Rook, Queen, King };
     }
 }

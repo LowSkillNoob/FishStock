@@ -34,7 +34,8 @@ while (true)
     string[] parts = input.Split(' ');
     string command = parts[0];
     int moveIndex = -1;
-    int wtime = 10000, btime = 10000, winc = 100, binc = 100, moveTime = 0, depth = 64, movesToGo = 40;// nodes, mate, 
+    int wtime = 10000, btime = 10000, winc = 100, binc = 100, moveTime = 0;// nodes, mate, 
+    byte depth = 64, movesToGo = 40;
 
     switch (command)
     {
@@ -116,8 +117,8 @@ while (true)
                     case "winc": winc = int.Parse(parts[i + 1]); break;
                     case "binc": binc = int.Parse(parts[i + 1]); break;
                     case "movetime": moveTime = int.Parse(parts[i + 1]); break;
-                    case "depth": depth = int.Parse(parts[i + 1]); break;
-                    case "movestogo": movesToGo = int.Parse(parts[i + 1]); break;
+                    case "depth": depth = byte.Parse(parts[i + 1]); break;
+                    case "movestogo": movesToGo = byte.Parse(parts[i + 1]); break;
                     default: commandErrorWriter.WriteLine("Invalid 'go' command"); break;
                 }
             }
@@ -125,8 +126,8 @@ while (true)
             bool white = moveSelector.Position.WhiteToMove;
             int myTime = white ? wtime : btime;
             int myInc = white ? winc : binc;
-            movesToGo = movesToGo == 0 ? 40 : movesToGo;
-            Move? bestMove = moveSelector.IterativeDeepening(depth, myTime, Math.Clamp(movesToGo, 1, 100), myInc, moveTime).Item2;
+            movesToGo = movesToGo == 0 ? (byte)40 : movesToGo;
+            Move? bestMove = moveSelector.IterativeDeepening(depth, myTime, Math.Clamp(movesToGo, (byte)1, (byte)100), myInc, moveTime).Item2;
             if (bestMove == null) Console.WriteLine("bestmove 0000");
             else
             {

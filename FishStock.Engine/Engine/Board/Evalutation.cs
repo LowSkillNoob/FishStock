@@ -8,7 +8,8 @@ namespace FishStock.Engine.Board
     /// <summary>
     /// Evaluates a chess position using material and piece-square values.
     /// </summary>
-    /// <remarks>The result is positive for the side to move.</remarks>
+    /// <remarks>The result is positive for the side to move. It is an int, not a short: it is compared against
+    /// and combined with search scores (alpha, beta, margins, mate scores) that need more than 16 bits.</remarks>
     public class Evalutation
     {
         public int Evaluate(Pieces position)
@@ -32,10 +33,10 @@ namespace FishStock.Engine.Board
             return position.WhiteToMove ? (white - black) : (black - white);
         }
 
-        private static int ScorePieces(ulong bitboard, int pieceIndex, bool flipSquare)
+        private static int ScorePieces(ulong bitboard, byte pieceIndex, bool flipSquare)
         {
             int material = PieceSquareTables.Material[pieceIndex];
-            int[] table = PieceSquareTables.Tables[pieceIndex];
+            short[] table = PieceSquareTables.Tables[pieceIndex];
             int total = 0;
 
             while (bitboard != 0UL)
