@@ -17,7 +17,7 @@ if (args.Length > 0)
     {
         Stopwatch timer = new Stopwatch();
         timer = Stopwatch.StartNew();
-        long totalNodes = moveSelector.Bench(10);
+        long totalNodes = moveSelector.Bench(12);
         timer.Stop();
         Console.WriteLine($"{totalNodes} nodes {(totalNodes * 1000) / timer.ElapsedMilliseconds} nps");
         return;
