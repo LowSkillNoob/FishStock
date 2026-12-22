@@ -1,6 +1,9 @@
 ﻿namespace FishStock.Engine.Bitboards
 {
-    //A class that contains the 64 magic numbers (one for each square) for both the rooks and bishops (queen reuses both)
+    /// <summary>
+    /// Provides precomputed magic bitboard numbers for rook and bishop move generation.
+    /// </summary>
+    /// <remarks>The magic numbers correspond by square to each side's piece-placement index.</remarks>
     public class MagicNumbers
     {
         public static readonly UInt64[] RookMagic = {      

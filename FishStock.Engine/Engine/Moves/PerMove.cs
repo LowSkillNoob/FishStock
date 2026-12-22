@@ -1,6 +1,11 @@
 ﻿
 namespace FishStock.Engine.Moves
 {
+    /// <summary>
+    /// Represents a chess move with its source square, destination square, and flag.
+    /// </summary>
+    /// <remarks>The move encodes the source and destination in 6-bit fields and the flag in a 4-bit
+    /// field.</remarks>
     public readonly struct Move
     {
         private readonly ushort Data;

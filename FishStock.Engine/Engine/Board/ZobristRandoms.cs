@@ -2,7 +2,11 @@
 
 namespace FishStock.Engine.Board
 {
-
+    /// <summary>
+    /// Provides deterministic Zobrist hash keys for chess board positions.
+    /// </summary>
+    /// <remarks>The keys are generated once with a fixed SplitMix64 state so identical positions produce
+    /// identical hashes across runs.</remarks>
     public static class ZobristRandoms
     {
         static ZobristRandoms()
@@ -12,7 +16,6 @@ namespace FishStock.Engine.Board
             BlackToMove = Next();
             for (int i = 0; i < EnPassant.Length; i++) EnPassant[i] = Next();
         }
-
         public static ulong[] RandomPieces = new ulong[768]; // No. Squares, pieces, sides
         public static ulong[] Castling = new ulong[16]; // No. Castling permissions combinations 0000 -> 1111
         public static ulong BlackToMove; // Only a key for black to move

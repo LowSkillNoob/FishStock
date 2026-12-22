@@ -1,9 +1,17 @@
 ﻿
 namespace FishStock.Engine.Board
 {
-    //Contains all constants or enumerables that I may need on hand
+    /// <summary>
+    /// Provides shared chess piece types, move flags, and bitboard constants.
+    /// </summary>
+    /// <remarks>The constants use 64-bit unsigned bitboards to represent ranks, files, pieces, castling
+    /// squares, and occupied squares.</remarks>
     public static class Globals
     {
+        /// <summary>
+        /// Identifies the type of a chess piece.
+        /// </summary>
+        /// <remarks>Uses a byte value to represent each piece type and the empty board state.</remarks>
         public enum PieceType : byte
         {
             Pawn = 0,
@@ -14,6 +22,11 @@ namespace FishStock.Engine.Board
             King = 5,
             Empty = 6
         }
+        /// <summary>
+        /// Specifies the type or special action of a chess move.
+        /// </summary>
+        /// <remarks>The values encode quiet moves, pawn pushes and captures, castling, en passant, and
+        /// pawn promotions.</remarks>
         public enum Flags : byte
         {
             Quiet = 0,

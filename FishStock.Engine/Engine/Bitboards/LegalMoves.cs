@@ -6,8 +6,15 @@ using System.Numerics;
 
 namespace FishStock.Engine.Bitboards
 {
+    /// <summary>
+    /// Generates legal chess moves for a position and stores them in a move list.
+    /// </summary>
+    /// <remarks>Handles checks, pinned pieces, castling, pawn pushes and captures, en passant, promotions,
+    /// and king safety.</remarks>
     public class LegalMoves
     {
+        public ulong InDoubleCheck = 0UL;
+        public ulong NotInCheck = 0xFFFFFFFFFFFFFFFF;
         public void CreateNewMoveList(bool whiteToMove, Pieces position, MoveList listOfMoves)
         {
             listOfMoves.Clear();
@@ -24,11 +31,8 @@ namespace FishStock.Engine.Bitboards
         }
         public UInt64 GenerateCheckMask(bool whiteToMove, Pieces position)
         {
-            int kingSquare = -1;
-            UInt64 legalMoves = 0UL;
-            UInt64 knightCheckers = 0UL;
-            UInt64 pawnCheckers = 0UL;
-            UInt64 slidingCheckers = 0UL;
+            int kingSquare;
+            ulong legalMoves = 0UL, knightCheckers, pawnCheckers, slidingCheckers;
 
             //Return all the positions of checking pieces
             if (whiteToMove)
@@ -48,9 +52,9 @@ namespace FishStock.Engine.Bitboards
                 slidingCheckers |= InitialiseMoves.Bishop(kingSquare, position.All) & (position.WhiteBishops | position.WhiteQueens);
             }
             //Double Check - return empty bitboard
-            if (BitOperations.PopCount(slidingCheckers | knightCheckers | pawnCheckers) == 2) return 0UL;
+            if (BitOperations.PopCount(slidingCheckers | knightCheckers | pawnCheckers) == 2) return InDoubleCheck;
             //No Check - return full bitboard
-            if (BitOperations.PopCount(slidingCheckers | knightCheckers | pawnCheckers) == 0) return 0xFFFFFFFFFFFFFFFF;
+            if (BitOperations.PopCount(slidingCheckers | knightCheckers | pawnCheckers) == 0) return NotInCheck;
             //Since there can only be 1 checker, we can safely return the legal moves to block check as the path between the king and the checkers square.
             if (slidingCheckers != 0UL) legalMoves |= InitialiseMoves.Between(BitOperations.TrailingZeroCount(slidingCheckers), kingSquare);
             legalMoves |= slidingCheckers | knightCheckers | pawnCheckers;

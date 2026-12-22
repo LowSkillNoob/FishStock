@@ -4,6 +4,11 @@ using System.Numerics;
 
 namespace FishStock.Engine.Moves
 {
+    /// <summary>
+    /// Stores the moves generated for a position.
+    /// </summary>
+    /// <remarks>Provides fixed-size storage for moves and their MVV-LVA scores, along with the number of
+    /// legal moves.</remarks>
     public class MoveList
     {
         public Move[] AllMoves = new Move[256];

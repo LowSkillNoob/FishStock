@@ -1,5 +1,8 @@
 ﻿namespace FishStock.Engine.Move_Generation
 {
+    /// <summary>
+    /// Represents a magic bitboard entry used to generate attack patterns.
+    /// </summary>
     public class MagicEntry
     {
         public UInt64 Mask;

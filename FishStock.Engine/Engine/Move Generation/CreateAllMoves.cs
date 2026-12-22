@@ -1,5 +1,9 @@
 ﻿namespace FishStock.Engine.Move_Generation
 {
+    /// <summary>
+    /// Generates bitboards describing chess piece attacks and pawn pushes.
+    /// </summary>
+    /// <remarks>Piece positions and occupancy are represented as 64-bit bitboards.</remarks>
     public class CreateAllMoves
     {
         public static UInt64 Rook(int square, UInt64 block)

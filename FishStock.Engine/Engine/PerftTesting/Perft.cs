@@ -5,6 +5,9 @@ using FishStock.Engine.Moves;
 
 namespace FishStock.Engine.PerftTesting
 {
+    /// <summary>
+    /// Provides move-generation and perft testing for chess positions.
+    /// </summary>
     public class Perft
     {
         public MoveList[] MoveLists { get; set; }

@@ -1,5 +1,8 @@
 ﻿namespace FishStock.Engine.Move_Generation
 {
+    /// <summary>
+    /// Provides bitboard masks and hashing utilities for chess move generation.
+    /// </summary>
     public class MagicMethods
     {
         public static int[] RBits = {

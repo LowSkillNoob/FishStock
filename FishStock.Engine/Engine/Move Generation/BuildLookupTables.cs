@@ -2,7 +2,11 @@
 
 namespace FishStock.Engine.Move_Generation
 {
-
+    /// <summary>
+    /// Provides lookup tables for chess piece attack masks.
+    /// </summary>
+    /// <remarks>The tables contain precomputed attacks for rook, bishop, knight, king, and pawn moves on all
+    /// 64 squares.</remarks>
     public class BuildLookupTables
     {
         public static MagicEntry[] Rook()

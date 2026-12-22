@@ -5,6 +5,10 @@ using PieceType = FishStock.Engine.Board.Globals.PieceType;
 
 namespace FishStock.Engine.Board
 {
+    /// <summary>
+    /// Evaluates a chess position using material and piece-square values.
+    /// </summary>
+    /// <remarks>The result is positive for the side to move.</remarks>
     public class Evalutation
     {
         public int Evaluate(Pieces position)

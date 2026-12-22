@@ -5,6 +5,11 @@ using System.Text;
 
 namespace FishStock.Engine.Engine.Board
 {
+    /// <summary>
+    /// Represents cached search information for a chess position.
+    /// </summary>
+    /// <remarks>Contains the position key, score, move, search depth, and node bound used by transposition
+    /// table lookups.</remarks>
     public struct TranspositionInfo
     {
         public ulong Key { get; set; }

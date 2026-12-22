@@ -1,6 +1,10 @@
 ﻿
 namespace FishStock.Engine.Move_Generation
 {
+    /// <summary>
+    /// Provides initialized lookup tables for chess piece attacks and square relationships.
+    /// </summary>
+    /// <remarks>Call Initialise before using the move and relationship lookup methods.</remarks>
     public static class InitialiseMoves
     {
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.

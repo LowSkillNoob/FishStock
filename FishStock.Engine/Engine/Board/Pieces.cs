@@ -5,8 +5,19 @@ using static FishStock.Engine.Board.Globals;
 
 namespace FishStock.Engine.Engine.Board
 {
+    /// <summary>
+    /// Represents a chess board state and provides operations for loading positions, making and undoing moves, and
+    /// managing piece placement.
+    /// </summary>
+    /// <remarks>Stores piece locations as bitboards and piece types by square, and maintains move history,
+    /// castling rights, en passant state, move counters, and the Zobrist key.</remarks>
     public class Pieces
     {
+        /// <summary>
+        /// Stores the state of a chess move for undo operations.
+        /// </summary>
+        /// <remarks>Contains captured-piece, castling, en-passant, clock, position-key, source,
+        /// destination, and move flag information.</remarks>
         public struct Undo
         {
             public PieceType CapturedPiece { get; set; }
@@ -41,7 +52,10 @@ namespace FishStock.Engine.Engine.Board
         public UInt64 White { get; private set; }
         public UInt64 Black { get; private set; }
         public UInt64 All { get; private set; }
-        public byte CastlingRights = 15; // bit 0 = white short, bit 1 = white long, bit 2 = black short, bit 3 = black long.
+        /// <remarks>
+        /// bit 0 = white short, bit 1 = white long, bit 2 = black short, bit 3 = black long.
+        /// </remarks>
+        public byte CastlingRights = 15;
         public PieceType[] PieceList { get; private set; }
         public Pieces()
         {
@@ -428,7 +442,10 @@ namespace FishStock.Engine.Engine.Board
             Array.Fill(PieceList, value: PieceType.Empty);
             CurrentHistoryIndex = 0;
         }
-        //A method used to generate keys from a FEN position or check generated keys for correctness
+        /// <summary>
+        /// Generates a Zobrist key for the current chess position.A method used to generate keys from a FEN position or check generated keys for correctness
+        /// </summary>
+        /// <returns>A 64-bit Zobrist hash key representing the pieces, castling rights, en passant target, and side to move.</returns>
         public ulong ComputeKey()
         {
             ulong computedKey = 0UL;

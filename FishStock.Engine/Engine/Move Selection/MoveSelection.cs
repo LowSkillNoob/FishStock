@@ -16,8 +16,20 @@ namespace FishStock.Engine.Move_Selection
         public LegalMoves Moves { get; set; }
         public Pieces Position { get; set; }
         public Evalutation Eval { get; set; }
-        public TranspositionInfo[] TranspositionTable { get; set; } //Indexed by [key % TranspositionTable.Length]
-        public int[] History { get; set; } //Acts as a 3D array indexed by [(side {white = 1, black = 0} * 64 + from) * 64 + to]
+        /// <summary>
+        /// Stores moves previously searched by the engine
+        /// </summary>
+        ///<remarks>Indexed by [key % TranspositionTable.Length]</remarks>
+        public TranspositionInfo[] TranspositionTable { get; set; }
+        /// <summary>
+        /// Increases the score of a quiet move searched at a higher depth
+        /// and lowers the score of quiet moves searched longer ago.
+        /// </summary>
+        /// <remarks>Acts as a 3D array indexed by [(side {white = 1, black = 0} * 64 + from) * 64 + to]</remarks>
+        public int[] History { get; set; } 
+        /// <summary>
+        /// 
+        /// </summary>
         private int[,] Reductions { get; set; }
         private Stopwatch Timer { get; set; }
         private long HardTimeLimitMS { get; set; }
@@ -26,6 +38,9 @@ namespace FishStock.Engine.Move_Selection
         private readonly int MaxHistory = 16384;
         private readonly (int score, Move? move) Draw = (0, null);
         private readonly (int score, Move? move) StopFlag = (1_000_000, null);
+        /// <summary>
+        /// Gets or sets the number of nodes.
+        /// </summary>
         private int Nodes { get; set; }
         private bool StopSearch { get; set; }
         private string[] FenPositions { get; set; }
@@ -163,11 +178,10 @@ namespace FishStock.Engine.Move_Selection
             {
                 Move currentMove = ML[ply].AllMoves[i];
 
-                bool quietMove = !currentMove.IsCapture && !currentMove.IsPromotion;
                 bool killerMove = KillerCheck(ply, currentMove) != null;
                 bool unscoredMove = ML[ply].MVVLVA_MoveScores[i] == 0;
 
-                if (quietMove && killerMove && unscoredMove)
+                if (QuietMove(currentMove) && killerMove && unscoredMove)
                 {
                     UpdateMoveScore(ply, i, score: 20_000, false);
                 }
@@ -182,10 +196,9 @@ namespace FishStock.Engine.Move_Selection
                 int side = Position.WhiteToMove ? 1 : 0;
                 int index = (side * 64 + currentMove.From) * 64 + currentMove.To;
 
-                bool quietMove = !currentMove.IsCapture && !currentMove.IsPromotion;
                 bool unscoredMove = ML[ply].MVVLVA_MoveScores[i] == 0;
 
-                if (quietMove && unscoredMove)
+                if (QuietMove(currentMove) && unscoredMove)
                 {
                     UpdateMoveScore(ply, i, History[index], true);
                 }
@@ -207,12 +220,12 @@ namespace FishStock.Engine.Move_Selection
                 }
             }
         }
+        private bool QuietMove(Move move) => !move.IsCapture && !move.IsPromotion;
         private void BetaCutoff(int ply, Move currentMove, int depthLeft, int i)
         {
             KillerOrdering(ply, currentMove);
 
-            bool quietMove = !currentMove.IsCapture && !currentMove.IsPromotion;
-            if (quietMove)
+            if (QuietMove(currentMove))
             {
                 int bonus = 300 * depthLeft - 250;
 
@@ -222,8 +235,7 @@ namespace FishStock.Engine.Move_Selection
                 {
                     Move earlier = ML[ply].AllMoves[j];
 
-                    quietMove = !earlier.IsCapture && !earlier.IsPromotion;
-                    if (quietMove)
+                    if (QuietMove(earlier))
                     {
                         UpdateHistory(Position.WhiteToMove, earlier.From, earlier.To, -bonus);
                     }
@@ -232,7 +244,7 @@ namespace FishStock.Engine.Move_Selection
         }
         private int StaleOrCheckMate(int ply)
         {
-            return Moves.GenerateCheckMask(Position.WhiteToMove, Position) == 0xFFFFFFFFFFFFFFFF ? 0 : -(PieceSquareTables.MateScore - ply);
+            return Moves.GenerateCheckMask(Position.WhiteToMove, Position) == Moves.NotInCheck ? 0 : -(PieceSquareTables.MateScore - ply);
         }
         private (int Score, Move? BestMove) Search(int alpha, int beta, int depthLeft, int ply, bool zeroWindow, bool previousNull = false, Move? currentBestMove = null)
         {
@@ -265,7 +277,10 @@ namespace FishStock.Engine.Move_Selection
                 if (!rootMove)
                 {
                     ttMove = FindTTMove(depthLeft, ref alpha, ref beta, ply, out bool ttCutoff, out int ttScore);
-                    if (ttCutoff) return (ttScore, null);
+                    if (ttCutoff)
+                    {
+                        return (ttScore, null);
+                    }
                 }
             }
             else
@@ -282,7 +297,7 @@ namespace FishStock.Engine.Move_Selection
             bool mateScore = originalBeta > 99000 || originalBeta < -99000;
             int depthCap = 4;
             int eval = Eval.Evaluate(Position);
-            bool inCheck = Moves.GenerateCheckMask(Position.WhiteToMove, Position) != 0xFFFFFFFFFFFFFFFF;
+            bool inCheck = Moves.GenerateCheckMask(Position.WhiteToMove, Position) != Moves.NotInCheck;
 
             //RFP
             //bool ttMoveQuiet = ttMove.HasValue && !ttMove.Value.Move.IsCapture && !ttMove.Value.Move.IsPromotion;
@@ -355,8 +370,7 @@ namespace FishStock.Engine.Move_Selection
                     int reduction = 0;
                     if (depthLeft >= 3 && i >= (pvNode ? 4 : 1))
                     {
-                        bool quietMove = !currentMove.IsCapture && !currentMove.IsPromotion;
-                        int row = quietMove ? 1 : 0;
+                        int row = QuietMove(currentMove) ? 1 : 0;
                         reduction = (-400 + Reductions[row, depthLeft] * Reductions[row, i + 1]) / 1024;
 
                         if (!pvNode)
@@ -364,7 +378,7 @@ namespace FishStock.Engine.Move_Selection
                             reduction++; 
                         }
 
-                        bool ttNoisy = ttMove.HasValue && (ttMove.Value.Move.IsCapture || ttMove.Value.Move.IsPromotion);
+                        bool ttNoisy = ttMove.HasValue && !QuietMove(ttMove.Value.Move);
                         if (ttNoisy)
                         {
                             reduction++;
@@ -629,9 +643,11 @@ namespace FishStock.Engine.Move_Selection
             }
             return totalNodes;
         }
-        //Quiesce is used to avoid the horizon effect, it searches all moves
-        //at the current depth until there are no captures left
-        //This avoids move chains ending one move before a potential losing capture
+        /// <summary>
+        /// Avoids the horizon effect, searches all moves
+        /// at the current depth until only quiet moves left
+        /// This avoids move chains ending one move before a potential losing capture
+        /// </summary>
         private int Quiesce(int alpha, int beta, int ply)
         {
 

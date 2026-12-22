@@ -1,5 +1,11 @@
 ﻿namespace FishStock.Engine.Evaluation
 {
+    /// <summary>
+    /// Provides material values, mating score, and positional square tables for chess pieces.
+    /// </summary>
+    /// <remarks>Piece values equal the material value plus the positional table value for the piece's square.
+    /// Piece and table entries correspond to piece types ordered as pawn, knight, bishop, rook, queen, and
+    /// king.</remarks>
     public static class PieceSquareTables
     {
         // Pooled piece means printed in each image title, indexed like Globals.PieceType (Pawn 0 ... King 5).
