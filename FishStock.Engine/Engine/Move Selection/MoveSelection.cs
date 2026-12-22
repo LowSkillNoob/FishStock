@@ -256,7 +256,6 @@ namespace FishStock.Engine.Move_Selection
             }
 
             bool rootMove = ply == 0;
-            bool skipQuiets = false;
             int originalAlpha = alpha;
             int originalBeta = beta;
             TranspositionInfo? ttMove = null;
@@ -336,16 +335,6 @@ namespace FishStock.Engine.Move_Selection
                 }
             }
 
-            //LMP
-            if (depth <= 10 && !rootMove && !mateScore)
-            {
-                int threshold = (13 + 4 * depth * depth) / 16;
-                if (ML[ply].LegalMovesCount >= threshold)
-                {
-                    skipQuiets = true;
-                }
-            }
-
             Moves.CreateNewMoveList(Position.WhiteToMove, Position, ML[ply]);
 
             bool noLegalMoves = ML[ply].LegalMovesCount == 0;
@@ -366,14 +355,24 @@ namespace FishStock.Engine.Move_Selection
             int bestValue = -1000000;
             Move? bestMove = currentBestMove ?? ML[ply].AllMoves[0];
 
+            bool canLMP = !rootMove && !pvNode && !inCheck && !mateScore && depth <= 10;
+            int lmpThreshold = (13 + 4 * depth * depth) / 16;
+            int quietCount = 0;
+
             for (int i = 0; i < ML[ply].LegalMovesCount; i++)
             {
                 MVVLVAOrdering(i, ML[ply]);
                 Move currentMove = ML[ply].AllMoves[i];
+                bool isQuiet = QuietMove(currentMove);
 
-                if(skipQuiets && QuietMove(currentMove))
+                if (canLMP && i > 0 && isQuiet && quietCount >= lmpThreshold)
                 {
-                    return (eval, null);
+                    continue;
+                }
+
+                if (isQuiet)
+                {
+                    quietCount++;
                 }
 
                 Position.MakeMove((byte)currentMove.From, (byte)currentMove.To, (Globals.Flags)currentMove.Flag);
