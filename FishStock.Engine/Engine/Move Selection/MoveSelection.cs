@@ -388,7 +388,7 @@ namespace FishStock.Engine.Move_Selection
                 Move currentMove = ML[ply].AllMoves[i];
                 bool isQuiet = QuietMove(currentMove);
 
-                if (isQuiet)
+                if (i > 0 && isQuiet)
                 {
                     if (canLMP && quietCount >= lmpThreshold)
                     {
