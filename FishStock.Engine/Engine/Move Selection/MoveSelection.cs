@@ -26,6 +26,7 @@ namespace FishStock.Engine.Move_Selection
         /// </summary>
         private const int Infinity = PieceSquareTables.MateScore + 1;
         private const short MaxHistory = 16384;
+        private const short IIRMinimumDepth = 4;
         private static readonly double[] MoveStabilityScale = { 2.50, 1.20, 0.90, 0.80, 0.75 };
         private static readonly (int score, Move? move) Draw = (0, null);
         private static readonly (int score, Move? move) StopFlag = (Infinity, null);
@@ -371,6 +372,12 @@ namespace FishStock.Engine.Move_Selection
             ScoreAndOrder(ttMove, ply);
 
             OrderPreviousMove(rootMove, currentBestMove);
+
+            //IIR
+            if(!ttMove.HasValue && depth >= IIRMinimumDepth)
+            {
+                depth--;
+            }
 
             int bestValue = -Infinity;
             Move? bestMove = currentBestMove ?? ML[ply].AllMoves[0];
