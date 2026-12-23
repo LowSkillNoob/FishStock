@@ -396,15 +396,18 @@ namespace FishStock.Engine.Move_Selection
                     }
                     if (canFP)
                     {
-                        
+                        continue;
+                        /* Add back later when cheaper check feature is implemented
                         int kingSquare = BitOperations.TrailingZeroCount(Position.WhiteToMove ? Position.BlackKing : Position.WhiteKing);
                         Position.MakeMove((byte)currentMove.From, (byte)currentMove.To, (Globals.Flags)currentMove.Flag);
                         bool givesCheck = Moves.IsSquareAttacked(Position.WhiteToMove, Position, kingSquare, Position.All & ~(1UL << kingSquare));
                         Position.UnmakeMove();
+                        
                         if (!givesCheck)
                         {
                             continue;
                         }
+                        */
                     }
                 }
 
