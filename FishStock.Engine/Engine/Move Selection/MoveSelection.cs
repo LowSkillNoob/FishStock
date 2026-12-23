@@ -5,6 +5,7 @@ using FishStock.Engine.Engine.SPRT;
 using FishStock.Engine.Evaluation;
 using FishStock.Engine.Moves;
 using System.Diagnostics;
+using System.Numerics;
 
 namespace FishStock.Engine.Move_Selection
 {
@@ -378,8 +379,8 @@ namespace FishStock.Engine.Move_Selection
             int lmpThreshold = (13 + 4 * depth * depth) / 16;
             int quietCount = 0;
 
-            int margin = 250 + 66 * depth;
-            bool canFP = !rootMove && depth <= 5 && !mateScoreBeta && (eval + margin) <= alpha && !inCheck && !mateScoreAlpha;
+            int margin = 370 + 130 * depth;
+            bool canFP = !rootMove && depth <= 5 && !mateScoreBeta && (eval + margin) <= alpha && !inCheck && !mateScoreAlpha && !pvNode;
 
             for (int i = 0; i < ML[ply].LegalMovesCount; i++)
             {
@@ -389,9 +390,21 @@ namespace FishStock.Engine.Move_Selection
 
                 if (i > 0 && isQuiet)
                 {
-                    if ((canLMP && quietCount >= lmpThreshold) || canFP)
+                    if (canLMP && quietCount >= lmpThreshold)
                     {
                         continue;
+                    }
+                    if (canFP)
+                    {
+                        
+                        int kingSquare = BitOperations.TrailingZeroCount(Position.WhiteToMove ? Position.BlackKing : Position.WhiteKing);
+                        Position.MakeMove((byte)currentMove.From, (byte)currentMove.To, (Globals.Flags)currentMove.Flag);
+                        bool givesCheck = Moves.IsSquareAttacked(Position.WhiteToMove, Position, kingSquare, Position.All & ~(1UL << kingSquare));
+                        Position.UnmakeMove();
+                        if (!givesCheck)
+                        {
+                            continue;
+                        }
                     }
                 }
 
