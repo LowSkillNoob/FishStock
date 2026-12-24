@@ -314,12 +314,6 @@ namespace FishStock.Engine.Move_Selection
                 return (Quiesce(alpha, beta, ply), null);
             }
 
-            //IIR
-            if (!ttMove.HasValue && depth >= IIRMinimumDepth && !rootMove)
-            {
-                depth--;
-            }
-
             bool pvNode = !zeroWindow;
             bool mateScoreBeta = IsMateScore(originalBeta);
             bool mateScoreAlpha = IsMateScore(originalAlpha);
@@ -360,6 +354,12 @@ namespace FishStock.Engine.Move_Selection
                 {
                     return (originalBeta, null);
                 }
+            }
+
+            //IIR
+            if (!ttMove.HasValue && depth >= IIRMinimumDepth && !rootMove)
+            {
+                depth--;
             }
 
             Moves.CreateNewMoveList(Position.WhiteToMove, Position, ML[ply]);
