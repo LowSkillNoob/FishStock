@@ -386,9 +386,6 @@ namespace FishStock.Engine.Move_Selection
             int lmpThreshold = (13 + 4 * depth * depth) / 16;
             int quietCount = 0;
 
-            int margin = 370 + 130 * depth;
-            bool canFP = !rootMove && depth <= 5 && !mateScoreBeta && (eval + margin) <= alpha && !inCheck && !mateScoreAlpha && !pvNode;
-
             for (int i = 0; i < ML[ply].LegalMovesCount; i++)
             {
                 MVVLVAOrdering(i, ML[ply]);
@@ -400,21 +397,6 @@ namespace FishStock.Engine.Move_Selection
                     if (canLMP && quietCount >= lmpThreshold)
                     {
                         continue;
-                    }
-                    if (canFP)
-                    {
-                        continue;
-                        /* Add back later when cheaper check feature is implemented
-                        int kingSquare = BitOperations.TrailingZeroCount(Position.WhiteToMove ? Position.BlackKing : Position.WhiteKing);
-                        Position.MakeMove((byte)currentMove.From, (byte)currentMove.To, (Globals.Flags)currentMove.Flag);
-                        bool givesCheck = Moves.IsSquareAttacked(Position.WhiteToMove, Position, kingSquare, Position.All & ~(1UL << kingSquare));
-                        Position.UnmakeMove();
-                        
-                        if (!givesCheck)
-                        {
-                            continue;
-                        }
-                        */
                     }
                 }
 
