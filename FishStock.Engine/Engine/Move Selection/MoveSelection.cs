@@ -5,7 +5,6 @@ using FishStock.Engine.Engine.SPRT;
 using FishStock.Engine.Evaluation;
 using FishStock.Engine.Moves;
 using System.Diagnostics;
-using System.Numerics;
 
 namespace FishStock.Engine.Move_Selection
 {
@@ -35,6 +34,9 @@ namespace FishStock.Engine.Move_Selection
         public MoveList KillerMoves { get; set; }
         public LegalMoves Moves { get; set; }
         public Pieces Position { get; set; }
+        //-----------------------------------------------------Search Stack------------------------------------------------------
+        int[] StaticEval { get; set; }
+        //-----------------------------------------------------------------------------------------------------------------------
         public Evalutation Eval { get; set; }
         /// <summary>
         /// Stores moves previously searched by the engine
@@ -74,6 +76,7 @@ namespace FishStock.Engine.Move_Selection
             FenPositions = new string[50];
             History = new short[8192];
             TranspositionTable = new TranspositionInfo[524288];
+            StaticEval = new int[128];
             Reductions = new byte[2, 256];
             for (int i = 0; i < ML.Length; i++)
             {
@@ -326,12 +329,15 @@ namespace FishStock.Engine.Move_Selection
             int depthCap = 4;
             int eval = Eval.Evaluate(Position);
             bool inCheck = Moves.GenerateCheckMask(Position.WhiteToMove, Position) != Moves.NotInCheck;
+            // at each node, once you know eval and inCheck:
+            StaticEval[ply] = inCheck ? Infinity : eval;
+            bool improving = !inCheck && ply >= 2 && eval > StaticEval[ply - 2];
             bool canRFP = !pvNode && !mateScoreBeta && depth <= depthCap && Position.HalfMoveClock < 100;
             //RFP
             //bool ttMoveQuiet = ttMove.HasValue && !ttMove.Value.Move.IsCapture && !ttMove.Value.Move.IsPromotion;
             if (canRFP)
             {
-                int safetyMargin = depth * 150;
+                int safetyMargin = improving ? (depth * 150) - 160: depth * 150;
                 if (eval >= (originalBeta + safetyMargin) && !inCheck)
                 {
                     return (eval, null); //fail soft
@@ -383,7 +389,7 @@ namespace FishStock.Engine.Move_Selection
             Move? bestMove = currentBestMove ?? ML[ply].AllMoves[0];
 
             bool canLMP = !rootMove && !pvNode && !inCheck && !mateScoreBeta && depth <= 10;
-            int lmpThreshold = (13 + 4 * depth * depth) / 16;
+            int lmpThreshold = (improving ? (70 + 7 * depth * depth) : (13 + 4 * depth * depth)) / 16;
             int quietCount = 0;
 
             for (int i = 0; i < ML[ply].LegalMovesCount; i++)
@@ -417,7 +423,7 @@ namespace FishStock.Engine.Move_Selection
                     if (depth >= 3 && i >= (pvNode ? 4 : 1))
                     {
                         int row = isQuiet ? 1 : 0;
-                        reduction = (-400 + Reductions[row, depth] * Reductions[row, i + 1]) / 1024;
+                        reduction = (-400 + Reductions[row, depth] * Reductions[row, i + 1] + (improving ? 0 : 504)) / 1024;
 
                         if (!pvNode)
                         {
