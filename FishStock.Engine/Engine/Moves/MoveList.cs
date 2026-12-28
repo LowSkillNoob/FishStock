@@ -12,8 +12,14 @@ namespace FishStock.Engine.Moves
     public class MoveList
     {
         public Move[] AllMoves = new Move[256];
-        public int[] MVVLVA_MoveScores = new int[256]; //Most-Valuable-Victim, Least-Valuable-Attacker.
-        public int LegalMovesCount = 0;
+        /// <summary>
+        /// Move ordering scores. Every score the search assigns fits in a short (see the constants in MoveSelection).
+        /// </summary>
+        public short[] MVVLVA_MoveScores = new short[256]; //Most-Valuable-Victim, Least-Valuable-Attacker.
+        /// <summary>
+        /// A position never has more than 218 legal moves, so a byte is enough.
+        /// </summary>
+        public byte LegalMovesCount = 0;
         public void Add(int from, ulong destinations, int flag)
         {
             while (destinations != 0UL)
