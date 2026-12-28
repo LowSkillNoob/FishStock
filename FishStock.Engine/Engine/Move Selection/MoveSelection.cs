@@ -392,6 +392,9 @@ namespace FishStock.Engine.Move_Selection
             int lmpThreshold = (improving ? (70 + 7 * depth * depth) : (13 + 4 * depth * depth)) / 16;
             int quietCount = 0;
 
+            int margin = 370 + 130 * depth;
+            bool canFP = !rootMove && depth <= 5 && !mateScoreBeta && (eval + margin) <= alpha && !inCheck && !mateScoreAlpha && !pvNode;
+
             for (int i = 0; i < ML[ply].LegalMovesCount; i++)
             {
                 MVVLVAOrdering(i, ML[ply]);
@@ -401,6 +404,10 @@ namespace FishStock.Engine.Move_Selection
                 if (isQuiet && i > 0)
                 {
                     if (canLMP && quietCount >= lmpThreshold)
+                    {
+                        continue;
+                    }
+                    if (canFP)
                     {
                         continue;
                     }
